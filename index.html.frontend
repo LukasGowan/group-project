@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Payroll System | Payroll Management System</title>
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -62,7 +63,7 @@
         <article class="panel">
           <div class="toolbar"><div class="search-box"><span>⌕</span><input type="search" id="employeeSearch" placeholder="Search name, ID, or department" aria-label="Search employees"></div><span class="muted" id="employeeCount">6 employees</span></div>
           <div class="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>DEPARTMENT</th><th>POSITION</th><th>MONTHLY SALARY</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="employeeTable"></tbody></table></div>
-          <p class="table-note"> Employee changes are saved in this browser.</p>
+          <p class="table-note"> Employee records are currently saved in this browser. MySQL integration will be added in the backend phase.</p>
         </article>
       </section>
 
@@ -102,13 +103,43 @@
       </section>
 
       <section class="page" id="reportsPage">
-        <div class="page-heading"><div><p class="eyebrow">INSIGHTS</p><h1>Reports</h1><p class="muted">Review compensation totals and export your reports.</p></div><button class="primary-button" id="exportEmployees">↓ Export employees CSV</button></div>
-        <div class="stats-grid reports-stats">
-          <article class="stat-card"><div class="stat-top"><span>Employees</span><span class="stat-icon blue">♙</span></div><div class="stat-number" id="reportEmployees">6</div><div class="stat-foot">Currently in directory</div></article>
-          <article class="stat-card"><div class="stat-top"><span>Monthly salary total</span><span class="stat-icon purple">＄</span></div><div class="stat-number" id="reportSalary">$18,750.00</div><div class="stat-foot">Sum of listed salaries</div></article>
-          <article class="stat-card"><div class="stat-top"><span>Saved payroll runs</span><span class="stat-icon green">▤</span></div><div class="stat-number" id="reportRuns">0</div><div class="stat-foot">Saved in this browser</div></article>
+        <div class="page-heading">
+          <div><p class="eyebrow">INSIGHTS</p><h1>Payroll reports</h1><p class="muted">Monitor employee costs and saved payroll activity.</p></div>
+          <div class="report-actions">
+            <button class="secondary-button" id="exportReportPayroll">↓ Export payroll CSV</button>
+            <button class="primary-button" id="exportEmployees">↓ Export employees CSV</button>
+          </div>
         </div>
-        <article class="panel"><div class="panel-heading"><div><h2>Department overview</h2><p class="muted">Monthly salary total by department.</p></div></div><div id="departmentReport" class="department-report"></div></article>
+        <div class="stats-grid reports-stats">
+          <article class="stat-card"><div class="stat-top"><span>Total employees</span><span class="stat-icon blue">♙</span></div><div class="stat-number" id="reportEmployees">0</div><div class="stat-foot">All employee records</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Active employees</span><span class="stat-icon green">✓</span></div><div class="stat-number" id="reportActiveEmployees">0</div><div class="stat-foot">Currently active</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Monthly salary total</span><span class="stat-icon purple">＄</span></div><div class="stat-number" id="reportSalary">$0.00</div><div class="stat-foot">Active employee salaries</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Average salary</span><span class="stat-icon blue">↗</span></div><div class="stat-number" id="reportAverageSalary">$0.00</div><div class="stat-foot">Per active employee</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Saved gross payroll</span><span class="stat-icon purple">＄</span></div><div class="stat-number" id="reportGrossPayroll">$0.00</div><div class="stat-foot">Across saved payroll runs</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Saved net payroll</span><span class="stat-icon green">✓</span></div><div class="stat-number" id="reportNetPayroll">$0.00</div><div class="stat-foot">After recorded deductions</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Total deductions</span><span class="stat-icon orange">−</span></div><div class="stat-number" id="reportDeductions">$0.00</div><div class="stat-foot">Across saved payroll runs</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Overtime pay</span><span class="stat-icon blue">◷</span></div><div class="stat-number" id="reportOvertime">$0.00</div><div class="stat-foot">Across saved payroll runs</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Payroll runs</span><span class="stat-icon green">▤</span></div><div class="stat-number" id="reportRuns">0</div><div class="stat-foot">Saved calculations</div></article>
+        </div>
+        <div class="content-grid report-grid">
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Department overview</h2><p class="muted">Active employee count and monthly salary by department.</p></div></div>
+            <div id="departmentReport" class="department-report"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Employee distribution</h2><p class="muted">Share of active employees in each department.</p></div></div>
+            <div id="departmentCountReport" class="department-report"></div>
+          </article>
+        </div>
+        <article class="panel report-panel">
+          <div class="panel-heading"><div><h2>Monthly payroll activity</h2><p class="muted">Gross pay from payroll calculations saved by pay-period start month.</p></div></div>
+          <div id="monthlyPayrollReport" class="monthly-report"></div>
+        </article>
+        <article class="panel report-panel">
+          <div class="panel-heading"><div><h2>Recent payroll transactions</h2><p class="muted">The latest saved payroll calculations.</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>PAY PERIOD</th><th>GROSS PAY</th><th>DEDUCTIONS</th><th>NET PAY</th></tr></thead><tbody id="reportPayrollTable"></tbody></table></div>
+          <p class="table-note">Reports use saved payroll calculations. Unsaved estimates are not included.</p>
+        </article>
       </section>
         <section class="page" id="calendarPage">
   <div class="page-heading">
@@ -202,11 +233,18 @@
     <form id="employeeForm" method="dialog">
       <div class="dialog-heading"><div><p class="eyebrow">EMPLOYEE DIRECTORY</p><h2 id="dialogTitle">Add employee</h2></div><button type="button" class="close-button" id="closeDialog" aria-label="Close dialog">×</button></div>
       <input type="hidden" id="editEmployeeId">
-      <label>Full name<input id="employeeName" required maxlength="80" placeholder="e.g. Jordan Lee"></label>
-      <div class="form-grid">
+      <div class="form-grid employee-form-grid">
+        <label class="full">Full name<input id="employeeName" required maxlength="80" placeholder="e.g. Jordan Lee"></label>
+        <label>Email address<input id="employeeEmail" type="email" maxlength="120" placeholder="jordan@example.com"></label>
+        <label>Phone number<input id="employeePhone" type="tel" maxlength="30" placeholder="(555) 123-4567"></label>
+        <label class="full">Home address<input id="employeeAddress" maxlength="180" placeholder="Street, city, state, ZIP"></label>
         <label>Department<input id="employeeDepartment" required maxlength="50" placeholder="e.g. IT"></label>
         <label>Position<input id="employeePosition" required maxlength="60" placeholder="e.g. Developer"></label>
-        <label class="full">Monthly salary ($)<input id="employeeSalary" type="number" required min="0" step="0.01" placeholder="3500"></label>
+        <label>Employment date<input id="employeeHireDate" type="date"></label>
+        <label>Employment type<select id="employeeType"><option value="Full-time">Full-time</option><option value="Part-time">Part-time</option><option value="Contract">Contract</option><option value="Temporary">Temporary</option></select></label>
+        <label>Monthly salary ($)<input id="employeeSalary" type="number" required min="0" step="0.01" placeholder="3500"></label>
+        <label>Payment method<select id="employeePaymentMethod"><option value="Direct deposit">Direct deposit</option><option value="Check">Check</option><option value="Other">Other</option></select></label>
+        <label class="full">Employment status<select id="employeeStatus"><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label>
       </div>
       <div class="dialog-actions"><button type="button" class="secondary-button" id="cancelDialog">Cancel</button><button type="submit" class="primary-button">Save employee</button></div>
     </form>
@@ -218,3 +256,4 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
+
