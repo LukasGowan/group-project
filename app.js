@@ -172,7 +172,7 @@ function initializeCalendar() {
 
   // Retrieve public holidays from Google Calendar.
   async function loadHolidays(year, month) {
-if (!GOOGLE_CALENDAR_API_KEY || GOOGLE_CALENDAR_API_KEY === "...") {      return;
+if (!GOOGLE_CALENDAR_API_KEY || GOOGLE_CALENDAR_API_KEY === ) {      return;
     }
 
     const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
