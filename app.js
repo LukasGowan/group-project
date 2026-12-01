@@ -203,9 +203,9 @@ if (!GOOGLE_CALENDAR_API_KEY || GOOGLE_CALENDAR_API_KEY === "...") {      return
       const response = await fetch(url);
 
       if (!response.ok) {
-        throw new Error(`Google Calendar API returned ${response.status}`);
-      }
-
+        const errorDetails = await response.json();
+console.error("Google API details:", errorDetails);
+throw new Error(`Google Calendar API returned ${response.status}`);
       const data = await response.json();
       const holidays = new Map();
 
