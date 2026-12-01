@@ -203,11 +203,13 @@ if (!GOOGLE_CALENDAR_API_KEY) {
       const response = await fetch(url);
 
       if (!response.ok) {
-        const errorDetails = await response.json();
-console.error("Google API details:", errorDetails);
-throw new Error(`Google Calendar API returned ${response.status}`);
-      const data = await response.json();
-      const holidays = new Map();
+    const errorDetails = await response.json();
+    console.error("Google API details:", errorDetails);
+    throw new Error(`Google Calendar API returned ${response.status}`);
+}
+
+const data = await response.json();
+const holidays = new Map();
 
       for (const item of data.items || []) {
         const date = item.start?.date || item.start?.dateTime?.slice(0, 10);
