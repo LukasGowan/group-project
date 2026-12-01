@@ -1,30 +1,58 @@
 
 document.addEventListener('DOMContentLoaded', () => {
 
-    // Open the Employees page
+    // Switch between the Dashboard and Employees views.
+    const dashboardButton = document.querySelector(
+        '[data-page="dashboard"]'
+    );
     const employeesButton = document.querySelector(
         '[data-page="employees"]'
     );
 
-    employeesButton.addEventListener('click', () => {
-        document.getElementById('dashboardPage')
-            .classList.remove('active');
+    function showPage(page) {
+        const pageName = page === 'employees' ? 'employees' : 'dashboard';
 
-        document.getElementById('employeesPage')
-            .classList.add('active');
+        document.querySelectorAll('.page').forEach(section => {
+            section.classList.toggle(
+                'active',
+                section.id === `${pageName}Page`
+            );
+        });
 
         document.getElementById('pageCrumb')
-            .textContent = 'Employees';
+            .textContent = pageName === 'employees' ? 'Employees' : 'Dashboard';
 
-        document.querySelectorAll('.nav-link')
+        document.querySelectorAll('.nav-link[data-page]')
             .forEach(button => {
-                button.classList.remove('active');
+                button.classList.toggle('active', button.dataset.page === pageName);
             });
 
-        employeesButton.classList.add('active');
+        if (pageName === 'employees') {
+            loadEmployees();
+        }
+    }
 
-        loadEmployees();
+    dashboardButton.addEventListener('click', () => {
+        showPage('dashboard');
+        history.replaceState(null, '', window.location.pathname + window.location.search);
     });
+
+    employeesButton.addEventListener('click', () => {
+        showPage('employees');
+        history.replaceState(null, '', '#employees');
+    });
+
+    window.addEventListener('hashchange', () => {
+        if (window.location.hash === '#employees') {
+            showPage('employees');
+        } else if (!window.location.hash || window.location.hash === '#dashboard') {
+            showPage('dashboard');
+        }
+    });
+
+    if (window.location.hash === '#employees') {
+        showPage('employees');
+    }
 
     // Retrieve employee records from MySQL
     async function loadEmployees() {
