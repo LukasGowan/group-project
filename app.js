@@ -119,10 +119,16 @@ function initializeCalendar() {
   const monthHeading = document.querySelector("#calendar-month");
   const currentMonthLabel = document.querySelector("#payday-month");
   const paydayDate = document.querySelector("#payday-date");
-  const paydayDay = document.querySelector(".date-tile strong");
+  const paydayDay = document.querySelector("#payday-day");
+  const payrollEstimate = document.querySelector("#payroll-estimate");
 
   const eventForm = document.querySelector("#event-form");
   const eventToggle = document.querySelector("#toggle-event-form");
+  const editEventButton = document.querySelector("#edit-event");
+  const deleteEventButton = document.querySelector("#delete-event");
+  const selectedDateLabel = document.querySelector("#selected-date-label");
+  const selectedDateEvents = document.querySelector("#selected-date-events");
+  const selectedDateShifts = document.querySelector("#selected-date-shifts");
 
   const shiftForm = document.querySelector("#shift-form");
   const shiftToggle = document.querySelector("#toggle-shift-form");
@@ -134,7 +140,10 @@ function initializeCalendar() {
 
   const today = new Date();
   let visibleMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-  let selectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  let selectedDate = null;
+  let selectedEventId = null;
+  document.querySelector("#event-date").value = isoDate(today);
+  document.querySelector("#shift-date").value = isoDate(today);
 
   // Browser storage keys for the classroom demonstration.
   const SHIFTS_KEY = "paydesk_employee_shifts";
@@ -150,15 +159,49 @@ function initializeCalendar() {
     }
   }
 
+  function createEventId() {
+    return `event-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  }
+
+  function normalizeEvents(value) {
+    const storedEvents = Array.isArray(value)
+      ? value
+      : typeof value === "string"
+        ? [{ title: value }]
+        : [];
+
+    return storedEvents
+      .filter((event) => event && typeof event.title === "string")
+      .map((event) => ({
+        id: typeof event.id === "string" && event.id
+          ? event.id
+          : createEventId(),
+        title: event.title,
+      }));
+  }
+
   let employeeShifts = loadSavedData(SHIFTS_KEY, []);
   let savedEvents = loadSavedData(EVENTS_KEY, {});
-
   if (!Array.isArray(employeeShifts)) employeeShifts = [];
   if (!savedEvents || typeof savedEvents !== "object" || Array.isArray(savedEvents)) {
     savedEvents = {};
   }
 
-  const customEvents = new Map(Object.entries(savedEvents));
+  const defaultMonths = new Set(
+    Array.isArray(savedEvents.__defaultMonths)
+      ? savedEvents.__defaultMonths.filter(
+          (month) => typeof month === "string" && /^\d{4}-\d{2}$/.test(month)
+        )
+      : []
+  );
+  const customEvents = new Map(
+    Object.entries(savedEvents).filter(
+      ([date]) => validDate(date)
+    ).map(([date, events]) => [date, normalizeEvents(events)])
+      .filter(([, events]) => events.length > 0)
+  );
+  let editingEventId = null;
+  let editingEventDate = null;
 
   // GOOGLE CALENDAR API INTEGRATION
   // Replace this placeholder with your restricted Google Cloud API key.
@@ -267,6 +310,226 @@ const holidays = new Map();
     );
   }
 
+  function saveCalendarEvents(events = customEvents, months = defaultMonths) {
+    const storedEvents = Object.fromEntries(events);
+    storedEvents.__defaultMonths = Array.from(months);
+    return saveData(EVENTS_KEY, storedEvents);
+  }
+
+  function seedDefaultEventsForMonth(year, month) {
+    const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+
+    if (defaultMonths.has(monthKey)) return;
+
+    const updatedEvents = new Map(customEvents);
+    const monthDefaults = [
+      [1, "Pay period begins"],
+      [14, "Timesheets due"],
+      [15, "Payday"],
+    ];
+
+    for (const [day, title] of monthDefaults) {
+      const dateKey = isoDate(new Date(year, month, day));
+      const eventId = `default-${dateKey}`;
+      const events = updatedEvents.get(dateKey) || [];
+
+      if (!events.some((calendarEvent) => calendarEvent.id === eventId)) {
+        updatedEvents.set(dateKey, [...events, { id: eventId, title }]);
+      }
+    }
+
+    const updatedMonths = new Set(defaultMonths);
+    updatedMonths.add(monthKey);
+
+    if (!saveCalendarEvents(updatedEvents, updatedMonths)) return;
+
+    customEvents.clear();
+    for (const [date, title] of updatedEvents) {
+      customEvents.set(date, title);
+    }
+
+    defaultMonths.add(monthKey);
+  }
+
+  function updateEventControls() {
+    const dateEvents = selectedDate
+      ? customEvents.get(isoDate(selectedDate)) || []
+      : [];
+
+    if (!dateEvents.some((calendarEvent) => calendarEvent.id === selectedEventId)) {
+      selectedEventId = dateEvents.length === 1 ? dateEvents[0].id : null;
+    }
+
+    const hasSelectedEvent = dateEvents.some(
+      (calendarEvent) => calendarEvent.id === selectedEventId
+    );
+    editEventButton.disabled = !hasSelectedEvent;
+    deleteEventButton.disabled = !hasSelectedEvent;
+  }
+
+  function getNextPayrollDate() {
+    const now = new Date();
+    const todayKey = isoDate(now);
+
+    for (let monthOffset = 0; monthOffset < 120; monthOffset += 1) {
+      const monthDate = new Date(
+        now.getFullYear(),
+        now.getMonth() + monthOffset,
+        1
+      );
+      const monthKey =
+        `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, "0")}`;
+      const payrollDates = [];
+
+      if (!defaultMonths.has(monthKey)) {
+        const defaultPayday = isoDate(
+          new Date(monthDate.getFullYear(), monthDate.getMonth(), 15)
+        );
+        if (defaultPayday >= todayKey) payrollDates.push(defaultPayday);
+      }
+
+      for (const [date, events] of customEvents) {
+        if (
+          date.startsWith(monthKey) &&
+          date >= todayKey &&
+          events.some((calendarEvent) => calendarEvent.title === "Payday")
+        ) {
+          payrollDates.push(date);
+        }
+      }
+
+      if (payrollDates.length > 0) {
+        payrollDates.sort();
+        return new Date(`${payrollDates[0]}T00:00:00`);
+      }
+    }
+
+    return null;
+  }
+
+  function updateUpcomingPayrollDate() {
+    const nextPayrollDate = getNextPayrollDate();
+
+    if (!nextPayrollDate) {
+      currentMonthLabel.textContent = "—";
+      paydayDay.textContent = "—";
+      paydayDate.textContent = "No upcoming payday scheduled.";
+      return;
+    }
+
+    currentMonthLabel.textContent = nextPayrollDate
+      .toLocaleDateString("en-US", { month: "short" })
+      .toUpperCase();
+    paydayDay.textContent = String(nextPayrollDate.getDate());
+    paydayDate.textContent = nextPayrollDate.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
+
+  async function loadPayrollEstimate() {
+    try {
+      const response = await fetch("/api/payroll/estimate");
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Unable to load payroll estimate.");
+      }
+
+      const employeeCount = Number(result.employee_count);
+      const estimatedAmount = Number(result.estimated_amount);
+
+      if (
+        !Number.isSafeInteger(employeeCount) ||
+        employeeCount < 0 ||
+        !Number.isFinite(estimatedAmount) ||
+        estimatedAmount < 0
+      ) {
+        throw new Error("The payroll estimate response was invalid.");
+      }
+
+      payrollEstimate.textContent = employeeCount === 0
+        ? "No saved payroll records."
+        : `${employeeCount} employee${employeeCount === 1 ? "" : "s"} · ` +
+          `Estimated ${money.format(estimatedAmount)}`;
+    } catch (error) {
+      console.error("Unable to load payroll estimate:", error);
+      payrollEstimate.textContent = "Payroll estimate unavailable.";
+    }
+  }
+
+  function renderSelectedDateDetails() {
+    selectedDateEvents.replaceChildren();
+    selectedDateShifts.replaceChildren();
+
+    if (!selectedDate) {
+      selectedDateLabel.textContent =
+        "Select a date to view its events and shifts.";
+      return;
+    }
+
+    const dateKey = isoDate(selectedDate);
+    selectedDateLabel.textContent = selectedDate.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+
+    const dayEvents = customEvents.get(dateKey) || [];
+
+    if (dayEvents.length === 0) {
+      const emptyEvents = document.createElement("p");
+      emptyEvents.className = "calendar-empty";
+      emptyEvents.textContent = "No payroll events.";
+      selectedDateEvents.append(emptyEvents);
+    } else {
+      dayEvents.forEach((calendarEvent) => {
+        const eventButton = document.createElement("button");
+        eventButton.type = "button";
+        eventButton.className =
+          `calendar-event-select${calendarEvent.id === selectedEventId ? " selected" : ""}`;
+        eventButton.textContent = calendarEvent.title;
+        eventButton.setAttribute(
+          "aria-pressed",
+          String(calendarEvent.id === selectedEventId)
+        );
+        eventButton.addEventListener("click", () => {
+          selectedEventId = calendarEvent.id;
+          updateEventControls();
+          renderSelectedDateDetails();
+        });
+        selectedDateEvents.append(eventButton);
+      });
+    }
+
+    const dayShifts = getShiftsForDate(dateKey);
+
+    if (dayShifts.length === 0) {
+      const emptyShifts = document.createElement("p");
+      emptyShifts.className = "calendar-empty";
+      emptyShifts.textContent = "No employee shifts.";
+      selectedDateShifts.append(emptyShifts);
+    } else {
+      dayShifts.forEach((shift) => {
+        const shiftCard = document.createElement("div");
+        shiftCard.className = "calendar-event";
+
+        const shiftTitle = document.createElement("strong");
+        shiftTitle.textContent = `Employee ${shift.employeeId}`;
+
+        const shiftTimes = document.createElement("p");
+        shiftTimes.textContent =
+          `${shift.start}–${shift.end} · ${shift.status}`;
+
+        shiftCard.append(shiftTitle, shiftTimes);
+        selectedDateShifts.append(shiftCard);
+      });
+    }
+  }
+
   function getShiftsForDate(date) {
     return employeeShifts
       .filter((shift) => shift.date === date && shift.status !== "Cancelled")
@@ -293,6 +556,8 @@ const holidays = new Map();
     const month = visibleMonth.getMonth();
     const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
 
+    seedDefaultEventsForMonth(year, month);
+
     const holidays = holidayCache.get(monthKey);
 
     // Load holidays when the calendar month changes.
@@ -305,20 +570,9 @@ const holidays = new Map();
 
     monthHeading.textContent = monthFormatter.format(visibleMonth);
 
-    currentMonthLabel.textContent = visibleMonth
-      .toLocaleDateString("en-US", { month: "short" })
-      .toUpperCase();
-
-    const payday = new Date(year, month, 15);
-
-    paydayDate.textContent = payday.toLocaleDateString("en-US", {
-      weekday: "long",
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-
-    if (paydayDay) paydayDay.textContent = "15";
+    updateUpcomingPayrollDate();
+    updateEventControls();
+    renderSelectedDateDetails();
 
     grid.replaceChildren();
 
@@ -337,7 +591,7 @@ const holidays = new Map();
 
       dayButton.className =
         `calendar-day${inMonth ? "" : " muted"}` +
-        `${inMonth && key === isoDate(selectedDate) ? " selected" : ""}`;
+        `${inMonth && selectedDate && key === isoDate(selectedDate) ? " is-selected" : ""}`;
 
       dayButton.setAttribute("role", "gridcell");
 
@@ -355,30 +609,35 @@ const holidays = new Map();
       dayNumber.textContent = String(date.getDate());
       dayButton.append(dayNumber);
 
-      // Existing payroll event labels.
-      let note = customEvents.get(key);
-      let noteClass = "";
+      // Display payroll events, including defaults not yet saved to storage.
+      let dayEvents = [...(customEvents.get(key) || [])];
 
-      if (!note && inMonth && date.getDate() === 1) {
-        note = "Pay period begins";
+      if (inMonth && !defaultMonths.has(monthKey)) {
+        const defaults = new Map([
+          [1, "Pay period begins"],
+          [14, "Timesheets due"],
+          [15, "Payday"],
+        ]);
+        const defaultTitle = defaults.get(date.getDate());
+
+        if (defaultTitle) {
+          const defaultId = `default-${key}`;
+          if (!dayEvents.some((calendarEvent) => calendarEvent.id === defaultId)) {
+            dayEvents.push({ id: defaultId, title: defaultTitle });
+          }
+        }
       }
 
-      if (!note && inMonth && date.getDate() === 14) {
-        note = "Timesheets due";
-        noteClass = "warning";
-      }
-
-      if (!note && inMonth && date.getDate() === 15) {
-        note = "Payday";
-        noteClass = "payday";
-      }
-
-      if (note) {
+      dayEvents.forEach((calendarEvent) => {
         const label = document.createElement("small");
-        label.className = noteClass;
-        label.textContent = note;
+        if (calendarEvent.title === "Timesheets due") {
+          label.className = "warning";
+        } else if (calendarEvent.title === "Payday") {
+          label.className = "payday";
+        }
+        label.textContent = calendarEvent.title;
         dayButton.append(label);
-      }
+      });
 
       // GOOGLE CALENDAR API: Display U.S. holidays.
       if (inMonth && holidays?.has(key)) {
@@ -408,6 +667,7 @@ const holidays = new Map();
 
         dayButton.addEventListener("click", () => {
           selectedDate = date;
+          selectedEventId = null;
           render();
         });
       } else {
@@ -449,25 +709,101 @@ const holidays = new Map();
     );
 
     selectedDate = currentDate;
+    selectedEventId = null;
     render();
   });
 
   // Existing payroll event form.
   eventToggle.addEventListener("click", () => {
-    eventForm.hidden = !eventForm.hidden;
+    if (eventForm.hidden) {
+      eventForm.reset();
+      editingEventId = null;
+      editingEventDate = null;
+      document.querySelector("#event-date").value = isoDate(new Date());
+      eventForm.hidden = false;
+      eventToggle.textContent = "Close event form";
+      const saveButton = eventForm.querySelector('button[type="submit"]');
+      saveButton.textContent = "Save event";
+      document.querySelector("#event-title").focus();
+    } else {
+      closeEventForm();
+    }
 
-    eventToggle.setAttribute(
-      "aria-expanded",
-      String(!eventForm.hidden)
+    eventToggle.setAttribute("aria-expanded", String(!eventForm.hidden));
+  });
+
+  editEventButton.addEventListener("click", () => {
+    if (!selectedDate) return;
+
+    const dateKey = isoDate(selectedDate);
+    const calendarEvent = (customEvents.get(dateKey) || []).find(
+      (item) => item.id === selectedEventId
     );
 
-    eventToggle.textContent = eventForm.hidden
-      ? "+ Add payroll event"
-      : "Close event form";
+    if (!calendarEvent) return;
 
-    if (!eventForm.hidden) {
-      document.querySelector("#event-title").focus();
+    eventForm.reset();
+    editingEventId = calendarEvent.id;
+    editingEventDate = dateKey;
+    document.querySelector("#event-title").value = calendarEvent.title;
+    document.querySelector("#event-date").value = dateKey;
+    eventForm.querySelector('button[type="submit"]').textContent =
+      "Save changes";
+    eventForm.hidden = false;
+    eventToggle.textContent = "Close event form";
+    eventToggle.setAttribute("aria-expanded", "true");
+    document.querySelector("#event-title").focus();
+  });
+
+  function closeEventForm() {
+    eventForm.hidden = true;
+    editingEventId = null;
+    editingEventDate = null;
+    eventForm.reset();
+    eventForm.querySelector('button[type="submit"]').textContent =
+      "Save event";
+    eventToggle.textContent = "+ Add payroll event";
+    eventToggle.setAttribute("aria-expanded", "false");
+  }
+
+  deleteEventButton.addEventListener("click", () => {
+    if (!selectedDate || !selectedEventId) return;
+
+    const dateKey = isoDate(selectedDate);
+    const dayEvents = customEvents.get(dateKey) || [];
+    const calendarEvent = dayEvents.find(
+      (item) => item.id === selectedEventId
+    );
+
+    if (!calendarEvent) return;
+    const dateLabel = selectedDate.toLocaleDateString("en-US");
+
+    if (!window.confirm(`Delete "${calendarEvent.title}" on ${dateLabel}?`)) return;
+
+    const updatedEvents = new Map(customEvents);
+    const remainingEvents = dayEvents.filter(
+      (item) => item.id !== selectedEventId
+    );
+    if (remainingEvents.length > 0) {
+      updatedEvents.set(dateKey, remainingEvents);
+    } else {
+      updatedEvents.delete(dateKey);
     }
+
+    if (!saveCalendarEvents(updatedEvents)) return;
+
+    customEvents.clear();
+    for (const [date, events] of updatedEvents) {
+      customEvents.set(date, events);
+    }
+
+    if (editingEventId === selectedEventId) {
+      closeEventForm();
+    }
+
+    selectedEventId =
+      remainingEvents.length === 1 ? remainingEvents[0].id : null;
+    render();
   });
 
   eventForm.addEventListener("submit", (event) => {
@@ -482,28 +818,62 @@ const holidays = new Map();
     }
 
     const eventDate = new Date(`${dateValue}T00:00:00`);
+    seedDefaultEventsForMonth(
+      eventDate.getFullYear(),
+      eventDate.getMonth()
+    );
 
-    const updatedEvents = Object.fromEntries(customEvents);
-    updatedEvents[dateValue] = title;
+    const updatedEvents = new Map(customEvents);
+    const eventId = editingEventId || createEventId();
 
-    if (!saveData(EVENTS_KEY, updatedEvents)) return;
+    if (editingEventId && editingEventDate) {
+      const sourceEvents = updatedEvents.get(editingEventDate) || [];
+      const remainingSourceEvents = sourceEvents.filter(
+        (calendarEvent) => calendarEvent.id !== editingEventId
+      );
 
-    customEvents.set(dateValue, title);
+      if (remainingSourceEvents.length > 0) {
+        updatedEvents.set(editingEventDate, remainingSourceEvents);
+      } else {
+        updatedEvents.delete(editingEventDate);
+      }
+    }
 
+    const destinationEvents = updatedEvents.get(dateValue) || [];
+    updatedEvents.set(dateValue, [
+      ...destinationEvents,
+      { id: eventId, title },
+    ]);
+
+    if (!saveCalendarEvents(updatedEvents)) return;
+
+    customEvents.clear();
+    for (const [date, eventTitle] of updatedEvents) {
+      customEvents.set(date, eventTitle);
+    }
+
+    const highlightSavedDate = selectedDate !== null;
     visibleMonth = new Date(
       eventDate.getFullYear(),
       eventDate.getMonth(),
       1
     );
 
-    selectedDate = eventDate;
+    if (highlightSavedDate) {
+      selectedDate = eventDate;
+      selectedEventId = eventId;
+    }
 
     eventForm.reset();
     document.querySelector("#event-date").value = dateValue;
+    eventForm.querySelector('button[type="submit"]').textContent =
+      "Save event";
+    editingEventId = null;
+    editingEventDate = null;
 
     eventForm.hidden = true;
-    eventToggle.setAttribute("aria-expanded", "false");
     eventToggle.textContent = "+ Add payroll event";
+    eventToggle.setAttribute("aria-expanded", "false");
 
     render();
   });
@@ -530,6 +900,7 @@ const holidays = new Map();
       if (!selectedShift) {
         shiftForm.reset();
         employeeInput.readOnly = false;
+        document.querySelector("#shift-date").value = isoDate(new Date());
         return;
       }
 
@@ -728,6 +1099,7 @@ try {
   }
 
   render();
+  void loadPayrollEstimate();
   loadShiftsFromDatabase();
 }
 

@@ -244,6 +244,37 @@ app.get('/api/shifts', async (req, res) => {
     }
 });
 
+// Estimate the upcoming payroll from the most recent saved payroll period.
+app.get('/api/payroll/estimate', async (req, res) => {
+    try {
+        const [rows] = await db.query(`
+            SELECT
+                COUNT(DISTINCT p.employee_id) AS employee_count,
+                COALESCE(SUM(p.gross_pay), 0) AS estimated_amount
+            FROM paychecks p
+            INNER JOIN pay_periods pp
+                ON pp.pay_period_id = p.pay_period_id
+            WHERE pp.pay_period_id = (
+                SELECT pp2.pay_period_id
+                FROM pay_periods pp2
+                INNER JOIN paychecks p2
+                    ON p2.pay_period_id = pp2.pay_period_id
+                ORDER BY pp2.pay_date DESC, pp2.period_end DESC,
+                         pp2.pay_period_id DESC
+                LIMIT 1
+            )
+        `);
+
+        res.json(rows[0]);
+
+    } catch (error) {
+        console.error('Payroll estimate query failed:', error);
+        res.status(500).json({
+            error: 'Unable to retrieve the payroll estimate.'
+        });
+    }
+});
+
  // Add a new employee and hourly pay rate
 app.post('/api/employees', async (req, res) => {
     const {
