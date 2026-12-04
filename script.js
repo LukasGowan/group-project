@@ -32,8 +32,67 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    async function loadDashboardStats() {
+        try {
+            const response = await fetch('/api/payroll/estimate');
+
+            if (!response.ok) {
+                throw new Error('Unable to load dashboard statistics.');
+            }
+
+            const stats = await response.json();
+            const totalEmployees = Number(stats.total_employees);
+            const grossPayroll = Number(stats.estimated_amount);
+            const totalDeductions = Number(stats.total_deductions);
+            const estimatedNetPay = Number(stats.estimated_net_pay);
+
+            if (
+                !Number.isSafeInteger(totalEmployees) ||
+                totalEmployees < 0 ||
+                !Number.isFinite(grossPayroll) ||
+                !Number.isFinite(totalDeductions) ||
+                !Number.isFinite(estimatedNetPay)
+            ) {
+                throw new Error('Dashboard statistics response was invalid.');
+            }
+
+            const currency = new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD'
+            });
+
+            document.getElementById('statEmployees').textContent =
+                String(totalEmployees);
+            document.getElementById('statGross').textContent =
+                currency.format(grossPayroll);
+            document.getElementById('statDeductions').textContent =
+                currency.format(totalDeductions);
+            document.getElementById('statNet').textContent =
+                currency.format(estimatedNetPay);
+            document.getElementById('statEmployeesNote').textContent =
+                'Employees in your directory';
+            document.getElementById('statGrossNote').textContent =
+                'Latest saved payroll period';
+            document.getElementById('statDeductionsNote').textContent =
+                'Latest saved payroll period';
+            document.getElementById('statNetNote').textContent =
+                'Latest saved payroll period';
+        } catch (error) {
+            console.error('Dashboard statistics loading error:', error);
+            document.getElementById('statEmployeesNote').textContent =
+                'Database unavailable; showing SQL seed data';
+            document.getElementById('statGrossNote').textContent =
+                'Database unavailable; showing SQL seed data';
+            document.getElementById('statDeductionsNote').textContent =
+                'Database unavailable; showing SQL seed data';
+            document.getElementById('statNetNote').textContent =
+                'Database unavailable; showing SQL seed data';
+        }
+    }
+
     dashboardButton.addEventListener('click', () => {
         showPage('dashboard');
+        loadDashboardStats();
         history.replaceState(null, '', window.location.pathname + window.location.search);
     });
 
@@ -47,8 +106,11 @@ document.addEventListener('DOMContentLoaded', () => {
             showPage('employees');
         } else if (!window.location.hash || window.location.hash === '#dashboard') {
             showPage('dashboard');
+            loadDashboardStats();
         }
     });
+
+    loadDashboardStats();
 
     if (window.location.hash === '#employees') {
         showPage('employees');
@@ -70,6 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
             );
 
             table.replaceChildren();
+            document.querySelector('.table-note').textContent = '';
 
             // Display each employee in the table
             employees.forEach(employee => {
@@ -205,7 +268,133 @@ editButton.addEventListener('click', () => {
 
         } catch (error) {
             console.error('Employee loading error:', error);
-            alert('Unable to retrieve employee records.');
+            const sqlExamples = [
+                {
+                    employee_id: 1,
+                    first_name: 'Jordan',
+                    last_name: 'Smith',
+                    email: 'jordan@example.com',
+                    hire_date: '2025-01-15',
+                    department_id: 1,
+                    department_name: 'IT',
+                    job_title: 'IT Technician',
+                    hourly_rate: 25,
+                    employment_status: 'Active'
+                },
+                {
+                    employee_id: 2,
+                    first_name: 'Sarah',
+                    last_name: 'Johnson',
+                    email: 'sarah@example.com',
+                    hire_date: '2025-03-10',
+                    department_id: 2,
+                    department_name: 'Sales',
+                    job_title: 'Senior Sales Associate',
+                    hourly_rate: 18.5,
+                    employment_status: 'Active'
+                },
+                {
+                    employee_id: 3,
+                    first_name: 'Michael',
+                    last_name: 'Brown',
+                    email: 'michael@example.com',
+                    hire_date: '2024-06-20',
+                    department_id: 3,
+                    department_name: 'Human Resources',
+                    job_title: 'HR Manager',
+                    hourly_rate: 30,
+                    employment_status: 'Active'
+                }
+            ];
+            const table = document.getElementById('employeeTable');
+            table.replaceChildren();
+
+            sqlExamples.forEach(employee => {
+                const row = table.insertRow();
+                row.dataset.employeeId = String(employee.employee_id);
+
+                const values = [
+                    `${employee.first_name} ${employee.last_name}`,
+                    employee.department_name,
+                    employee.job_title,
+                    `$${employee.hourly_rate.toFixed(2)}`,
+                    employee.employment_status,
+                    ''
+                ];
+
+                values.forEach(value => {
+                    row.insertCell().textContent = value;
+                });
+
+                const editButton = document.createElement('button');
+                editButton.type = 'button';
+                editButton.textContent = 'Edit';
+                editButton.className = 'secondary-button';
+                editButton.addEventListener('click', () => {
+                    document.getElementById('editEmployeeId').value =
+                        String(employee.employee_id);
+                    document.getElementById('dialogTitle').textContent =
+                        'Edit employee';
+                    document.getElementById('employeeName').value =
+                        `${employee.first_name} ${employee.last_name}`;
+                    document.getElementById('employeeEmail').value =
+                        employee.email;
+                    document.getElementById('employeeHireDate').value =
+                        employee.hire_date;
+                    document.getElementById('employeeDepartment').value =
+                        String(employee.department_id);
+                    document.getElementById('employeePosition').value =
+                        employee.job_title;
+                    document.getElementById('employeeHourlyRate').value =
+                        employee.hourly_rate;
+                    employeeDialog.showModal();
+                });
+                row.cells[5].appendChild(editButton);
+
+                const deactivateButton = document.createElement('button');
+                deactivateButton.type = 'button';
+                deactivateButton.textContent = 'Deactivate';
+                deactivateButton.className = 'secondary-button';
+                deactivateButton.style.marginLeft = '8px';
+                deactivateButton.addEventListener('click', async () => {
+                    if (!confirm(
+                        `Are you sure you want to deactivate ` +
+                        `${employee.first_name} ${employee.last_name}?`
+                    )) {
+                        return;
+                    }
+
+                    try {
+                        const response = await fetch(
+                            `/api/employees/${employee.employee_id}/deactivate`,
+                            { method: 'PATCH' }
+                        );
+                        const result = await response.json();
+
+                        if (!response.ok) {
+                            throw new Error(
+                                result.error || 'Unable to deactivate employee.'
+                            );
+                        }
+
+                        await loadEmployees();
+                    } catch (deactivationError) {
+                        console.error(
+                            'Deactivation error:',
+                            deactivationError
+                        );
+                        alert(deactivationError.message);
+                    }
+                });
+                row.cells[5].appendChild(deactivateButton);
+            });
+
+            document.getElementById('employeeCount').textContent =
+                `${sqlExamples.length} employees`;
+            document.querySelector('.table-note').textContent =
+                'Showing SQL example records because the database is unavailable.';
+            document.getElementById('employeeSearch')
+                .dispatchEvent(new Event('input'));
         }
     }
 

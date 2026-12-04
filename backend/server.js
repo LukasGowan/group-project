@@ -249,11 +249,24 @@ app.get('/api/payroll/estimate', async (req, res) => {
     try {
         const [rows] = await db.query(`
             SELECT
+                (SELECT COUNT(*) FROM employees) AS total_employees,
                 COUNT(DISTINCT p.employee_id) AS employee_count,
-                COALESCE(SUM(p.gross_pay), 0) AS estimated_amount
+                COALESCE(SUM(p.gross_pay), 0) AS estimated_amount,
+                COALESCE(SUM(d.total_deductions), 0) AS total_deductions,
+                COALESCE(SUM(
+                    p.gross_pay - COALESCE(d.total_deductions, 0)
+                ), 0) AS estimated_net_pay
             FROM paychecks p
             INNER JOIN pay_periods pp
                 ON pp.pay_period_id = p.pay_period_id
+            LEFT JOIN (
+                SELECT
+                    paycheck_id,
+                    SUM(deduction_amount) AS total_deductions
+                FROM paycheck_deductions
+                GROUP BY paycheck_id
+            ) d
+                ON d.paycheck_id = p.paycheck_id
             WHERE pp.pay_period_id = (
                 SELECT pp2.pay_period_id
                 FROM pay_periods pp2

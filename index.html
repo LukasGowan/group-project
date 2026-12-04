@@ -32,10 +32,10 @@
           <a class="primary-button" href="./processing.html">＋ Process Payroll</a>
         </div>
         <div class="stats-grid">
-          <article class="stat-card"><div class="stat-top"><span>Total employees</span><span class="stat-icon blue">♙</span></div><div class="stat-number" id="statEmployees">6</div><div class="stat-foot">Employees in your directory</div></article>
-          <article class="stat-card"><div class="stat-top"><span>Gross payroll</span><span class="stat-icon purple">＄</span></div><div class="stat-number" id="statGross">$18,750.00</div><div class="stat-foot">Combined monthly salaries</div></article>
-          <article class="stat-card"><div class="stat-top"><span>Total deductions</span><span class="stat-icon orange">−</span></div><div class="stat-number" id="statDeductions">$3,250.00</div><div class="stat-foot">Planning estimate only</div></article>
-          <article class="stat-card"><div class="stat-top"><span>Estimated net pay</span><span class="stat-icon green">✓</span></div><div class="stat-number" id="statNet">$15,500.00</div><div class="stat-foot">After entered deductions</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Total employees</span><span class="stat-icon blue">♙</span></div><div class="stat-number" id="statEmployees">3</div><div class="stat-foot" id="statEmployeesNote">SQL seed data; live records loading</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Gross payroll</span><span class="stat-icon purple">＄</span></div><div class="stat-number" id="statGross">$536.25</div><div class="stat-foot" id="statGrossNote">SQL seed data; live records loading</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Total deductions</span><span class="stat-icon orange">−</span></div><div class="stat-number" id="statDeductions">$92.00</div><div class="stat-foot" id="statDeductionsNote">SQL seed data; live records loading</div></article>
+          <article class="stat-card"><div class="stat-top"><span>Estimated net pay</span><span class="stat-icon green">✓</span></div><div class="stat-number" id="statNet">$444.25</div><div class="stat-foot" id="statNetNote">SQL seed data; live records loading</div></article>
         </div>
         <div class="content-grid">
           <article class="panel wide-panel">
@@ -54,7 +54,7 @@
       <section class="page" id="employeesPage">
         <div class="page-heading"><div><h1>Employees</h1><p class="muted">Manage your team, roles, and compensation.</p></div><button class="primary-button" id="addEmployeeButton">＋ Add employee</button></div>
         <article class="panel">
-          <div class="toolbar"><div class="search-box"><span>⌕</span><input type="search" id="employeeSearch" placeholder="Search name, ID, or department" aria-label="Search employees"></div><span class="muted" id="employeeCount">6 employees</span></div>
+          <div class="toolbar"><div class="search-box"><span>⌕</span><input type="search" id="employeeSearch" placeholder="Search name, ID, or department" aria-label="Search employees"></div><span class="muted" id="employeeCount">3 employees</span></div>
           <div class="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>DEPARTMENT</th><th>POSITION</th><th>HOURLY RATE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="employeeTable"></tbody></table></div>
           <p class="table-note"></p>
         </article>
