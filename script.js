@@ -224,12 +224,10 @@ editButton.addEventListener('click', () => {
             const departmentSelect =
                 document.getElementById('employeeDepartment');
 
-            // Clear existing options
-            departmentSelect.replaceChildren(
-                new Option('Select a Department', '')
-            );
+            // Replace fallback choices with departments from MySQL.
+            departmentSelect.querySelectorAll('[data-fallback]')
+                .forEach(option => option.remove());
 
-            // Add departments from MySQL
             departments.forEach(department => {
                 const option = new Option(
                     department.department_name,
@@ -336,7 +334,18 @@ editButton.addEventListener('click', () => {
                 body: JSON.stringify(employeeData)
             });
 
-            const result = await response.json();
+            const text = await response.text();
+            let result = {};
+
+            if (text) {
+                try {
+                    result = JSON.parse(text);
+                } catch {
+                    throw new Error(
+                        text.trim() || 'The server returned an invalid response.'
+                    );
+                }
+            }
 
             if (!response.ok) {
                 throw new Error(
