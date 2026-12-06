@@ -62,6 +62,15 @@ primary key.
 | paychecks | pay_period_id | pay_periods |
 | paycheck_deductions | paycheck_id | paychecks |
 
+#### Pay Rate Index
+
+The pay_rates table uses a non-unique index named
+idx_pay_rates_employee_date on employee_id,
+effective_date, and pay_rate_id.
+
+This allows multiple pay-rate changes on the same date
+while preserving employee pay history.
+
 #### Referential Integrity
 
 Referential integrity ensures that relationships
