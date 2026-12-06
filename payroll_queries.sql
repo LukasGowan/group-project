@@ -48,11 +48,14 @@ INNER JOIN departments d
     ON e.department_id = d.department_id
 INNER JOIN pay_rates p
     ON e.employee_id = p.employee_id
-WHERE p.effective_date = (
-    SELECT MAX(p2.effective_date)
+WHERE p.pay_rate_id = (
+    SELECT p2.pay_rate_id
     FROM pay_rates p2
     WHERE p2.employee_id = e.employee_id
       AND p2.effective_date <= CURRENT_DATE()
+    ORDER BY p2.effective_date DESC,
+             p2.pay_rate_id DESC
+    LIMIT 1
 )
 ORDER BY e.last_name ASC;
 
