@@ -25,6 +25,15 @@ function initializePayroll() {
     employee: document.querySelector("#employee"),
   };
 
+  const today = new Date();
+  const currentDate = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+  fields.start.value = currentDate;
+  fields.end.value = currentDate;
+
   const output = (id) => document.querySelector(`#${id}`);
   let latest = null;
 
